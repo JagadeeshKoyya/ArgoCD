@@ -1,0 +1,55 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: microservices
+  namespace: argocd
+spec:
+  goTemplate: true
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchExpressions:
+                  - key: environment
+                    operator: In
+                    values:
+                      - dev
+                      - prod
+          - list:
+              elements:
+                - serviceName: gateway
+                  chartPath: charts/gateway
+                  namespace: microservices
+                - serviceName: users
+                  chartPath: charts/users
+                  namespace: microservices
+                - serviceName: orders
+                  chartPath: charts/orders
+                  namespace: microservices
+  template:
+    metadata:
+      name: '{{.serviceName}}-{{.metadata.labels.environment}}'
+      labels:
+        app.kubernetes.io/part-of: microservices
+        app.kubernetes.io/environment: '{{.metadata.labels.environment}}'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/JagadeeshKoyya/ArgoCD.git
+        targetRevision: main
+        path: '{{.chartPath}}'
+        helm:
+          valueFiles:
+            - values.yaml
+          valuesObject:
+            replicaCount: 1
+      destination:
+        name: '{{.name}}'
+        namespace: '{{.namespace}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
